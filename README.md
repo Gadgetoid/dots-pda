@@ -4,6 +4,16 @@
 
 The first target is the Casio BE-300 (MIPS, CE 3.0, 240x320). The same build runs on MIPS Pocket PCs such as the Casio EG-800, and a CE 2.11 build runs on greyscale Palm-size PCs such as the Compaq Aero 1520.
 
+| | | |
+| --- | --- | --- |
+| ![A chain of dots, joined up](screenshots/chain.png) | ![A chain popping](screenshots/popping.png) | ![The puzzle picker](screenshots/puzzles.png) |
+| ![The seed picker](screenshots/seeded.png) | ![A seeded round's rank](screenshots/rank.png) | ![Light theme with shapes](screenshots/light-shapes.png) |
+| ![Compaq Aero 1520, in CERF](screenshots/aero-1520.png) | ![Greyscale chain](screenshots/aero-1520-chain.png) | |
+
+![Landscape, as on the Tufty](screenshots/landscape.png)
+
+The greyscale board is the Compaq Aero 1520 ROM running in CERF; the rest are rendered by `make shots`.
+
 ## Building
 
 ```
