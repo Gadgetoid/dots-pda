@@ -1476,7 +1476,15 @@ void game_pointer_up(game *g, float x, float y) {
     case PRESS_ROW:
         if (g->press_item < g->row_count) {
             g->menu_index = g->press_item;
+            int option = g->rows[g->menu_index].kind == ROW_OPTION;
             menu_confirm(g);
+            if (option) {
+                for (int index = 0; index < g->row_count; index++) {
+                    if (g->rows[index].action == ACT_BACK) {
+                        g->menu_index = index;
+                    }
+                }
+            }
         }
         break;
     case PRESS_LEVEL:
