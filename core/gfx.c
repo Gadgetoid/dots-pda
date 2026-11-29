@@ -383,8 +383,22 @@ typedef struct {
 } unit_circle;
 
 static const float *unit_circle_for(int segments) {
-    static unit_circle cache[UNIT_CIRCLES];
+    static unit_circle *cache;
     static int next;
+    if (!cache) {
+        cache = calloc(UNIT_CIRCLES, sizeof(unit_circle));
+        if (!cache) {
+            static unit_circle fallback;
+            unit_circle *made = &fallback;
+            made->segments = segments;
+            for (int index = 0; index < segments; index++) {
+                float angle = TAU_F * index / segments;
+                made->points[index * 2] = m_cos(angle);
+                made->points[index * 2 + 1] = m_sin(angle);
+            }
+            return made->points;
+        }
+    }
     for (int index = 0; index < UNIT_CIRCLES; index++) {
         if (cache[index].segments == segments) {
             return cache[index].points;
