@@ -38,12 +38,25 @@ cabs:
 	mkdir -p build/cabs
 	cp build/*-ce3/packages/*.cab build/mips-ce211-palmsize/packages/*.cab build/cabs/
 
-dist: packages cabs aero
-	rm -rf build/dist
-	mkdir -p build/dist
+dist: packages cabs
+	rm -rf build/dist build/zip
+	mkdir -p build/dist "build/zip/Dots-$(VERSION)"
 	cp build/Dots.BE-300.cbea build/cabs/*.cab build/dist/
 	cp build/mips-ce3/packages/*-setup.exe build/sh3-ce3/packages/*-setup.exe build/arm-ce3/packages/*-setup.exe build/mips-ce211-palmsize/packages/*-setup.exe build/dist/
-	cp build/aero/Dots.exe build/dist/Dots-compaq-aero-1520.exe
+	cp build/be300/Dots.exe build/dist/Dots-BE-300.exe
+	cp build/mips-ce3/Dots.exe build/dist/Dots-mips-ce3.exe
+	cp build/sh3-ce3/Dots.exe build/dist/Dots-sh3-ce3.exe
+	cp build/arm-ce3/Dots.exe build/dist/Dots-arm-ce3.exe
+	cp build/mips-ce211-palmsize/Dots.exe build/dist/Dots-mips-ce211-palmsize.exe
+	cd "build/zip/Dots-$(VERSION)" && mkdir "Casio BE-300" "MIPS CE 3.0" "SH3 CE 3.0" "ARM CE 3.0" "Palm-size PC MIPS"
+	cp build/be300/Dots.exe "build/zip/Dots-$(VERSION)/Casio BE-300/"
+	cp build/mips-ce3/Dots.exe "build/zip/Dots-$(VERSION)/MIPS CE 3.0/"
+	cp build/sh3-ce3/Dots.exe "build/zip/Dots-$(VERSION)/SH3 CE 3.0/"
+	cp build/arm-ce3/Dots.exe "build/zip/Dots-$(VERSION)/ARM CE 3.0/"
+	cp build/mips-ce211-palmsize/Dots.exe "build/zip/Dots-$(VERSION)/Palm-size PC MIPS/"
+	cp assets/LICENSE-MonaSans "build/zip/Dots-$(VERSION)/LICENSE-MonaSans.txt"
+	sed 's/$$/\r/' tools/zip-readme.txt > "build/zip/Dots-$(VERSION)/README.txt"
+	cd build/zip && zip -qr "../dist/Dots-$(VERSION).zip" "Dots-$(VERSION)"
 	ls -la build/dist
 
 check-mips:

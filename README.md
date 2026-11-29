@@ -22,7 +22,7 @@ make shots      # host build, renders a scripted session to build/shots/portrait
 | CEM Porter, for the `.cbea` | `CE_PORTER`, default `~/Development/misc/ce-porter` |
 | a host C compiler, for `make shots` | `CC_HOST`, default `cc` |
 
-`make dist` gathers every package into `build/dist`. `make shots-landscape`, `make shots-vga` and `make shots-grey` render the same session at 320x240 and 480x640. The host run also checks a seeded board against the Python original and exits non-zero if they differ.
+`make dist` gathers every package into `build/dist`: the `.cbea`, a CAB and a self-installer per target, each target's `Dots.exe` on its own, and `Dots-<version>.zip` with a folder of binaries per device family. Dots.exe needs no other files, so it can be copied and run where CABs aren't supported. `make shots-landscape`, `make shots-vga` and `make shots-grey` render the same session at 320x240 and 480x640. The host run also checks a seeded board against the Python original and exits non-zero if they differ.
 
 ## CI
 
