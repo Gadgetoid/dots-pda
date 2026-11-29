@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "platform.h"
+#include "sound.h"
 #include "ui.h"
 
 #define LOSE_DELAY 1.1f
@@ -22,7 +23,10 @@
 #define REFERENCE_RADIUS 30.0f
 #define DRAG_SLOP 6.0f
 #define LINK_REACH 0.45f
-#define STATE_VERSION 1
+#define STATE_VERSION 2
+#define LAND_AUDIBLE 6.0f
+#define LAND_VOICES 3
+#define BLOCKED_GAP 0.12f
 #define STATE_SIZE 4096
 
 const mode_spec modes[MODE_COUNT] = {
@@ -33,10 +37,11 @@ const mode_spec modes[MODE_COUNT] = {
 
 static const int rank_lengths[RANK_MAX] = {3, 4, 5, 6, 7};
 
-static const char *const setting_labels[SETTING_COUNT] = {"Theme", "Shapes", "Hints", "Motion"};
+static const char *const setting_labels[SETTING_COUNT] = {"Theme", "Shapes", "Hints", "Motion", "Sound"};
 static const char *const shapes_names[2] = {"Off", "On"};
 static const char *const hints_names[2] = {"On", "Off"};
 static const char *const motion_names[2] = {"Full", "Reduced"};
+static const char *const sound_names[2] = {"On", "Off"};
 
 void format_int(char *out, int value) {
     char digits[12];
@@ -144,6 +149,7 @@ static void store(game *g) {
     out[at++] = 'T';
     out[at++] = 'S';
     out[at++] = STATE_VERSION;
+    out[at++] = SETTING_COUNT;
     for (int index = 0; index < SETTING_COUNT; index++) {
         out[at++] = (uint8_t)g->settings[index];
     }
@@ -173,8 +179,12 @@ static void restore(game *g) {
     }
     at = 4;
     int version = in[at++];
-    for (int index = 0; index < SETTING_COUNT; index++) {
-        g->settings[index] = in[at++] % 2;
+    int settings = version >= 2 ? in[at++] : 4;
+    for (int index = 0; index < settings; index++) {
+        int value = in[at++] % 2;
+        if (index < SETTING_COUNT) {
+            g->settings[index] = value;
+        }
     }
     g->mode = in[at++] % MODE_COUNT;
     g->level = in[at++] % LEVEL_COUNT;
@@ -182,7 +192,7 @@ static void restore(game *g) {
     if (valid_seed(seed)) {
         g->seed = seed;
     }
-    if (version != STATE_VERSION) {
+    if (version < 1 || version > STATE_VERSION) {
         return;
     }
     int needed = at + 4 * (MODE_COUNT + LEVEL_COUNT + 1);
@@ -390,6 +400,7 @@ void game_start(game *g, int mode_index, int level_index, int seed) {
     if (g->layout.cols != mode->cols || g->layout.rows != mode->rows) {
         apply_layout(g);
     }
+    sound_set_tuning(mode->levels ? TUNING_PUZZLE : mode->seeded ? TUNING_SEEDED : TUNING_CLASSIC);
     if (mode->levels) {
         int wanted = level_index < 0 ? furthest_level(g) : level_index;
         g->level = game_level_unlocked(g, wanted) ? wanted : 0;
@@ -441,9 +452,44 @@ static void next_level(game *g) {
     g->banner_star = starred;
     g->banner_age = 0.0f;
     g->banner_life = 2.4f;
+    sound_clear();
 }
 
 static void build_rows(game *g);
+
+static float row_note(const game *g, int index) {
+    const menu_row *row = &g->rows[index];
+    switch (row->action) {
+    case ACT_BACK:
+        return -12.0f;
+    case ACT_RESUME:
+        return -10.0f;
+    case ACT_RESTART:
+        return g->page == PAGE_OVER ? -7.0f : -9.0f;
+    case ACT_RETRY:
+        return -6.0f;
+    case ACT_SEED_PLAY:
+        return -6.5f;
+    case ACT_SEED_TODAY:
+        return -5.5f;
+    case ACT_SEED_RANDOM:
+        return -5.25f;
+    case ACT_PAGE:
+        if (row->param == PAGE_MODES) {
+            return -8.0f;
+        }
+        if (row->param == PAGE_LEVELS) {
+            return -7.5f;
+        }
+        if (row->param == PAGE_SETTINGS) {
+            return -4.0f;
+        }
+        break;
+    default:
+        break;
+    }
+    return index * 2.0f;
+}
 
 static void open_page(game *g, page_id page, int nest) {
     if (nest && g->page != PAGE_NONE) {
@@ -495,6 +541,7 @@ static void drop_chain(game *g, int quiet) {
     g->chain_length = 0;
     if (!quiet) {
         g->since_move = 0.0f;
+        sound_cancel();
     }
 }
 
@@ -510,12 +557,18 @@ static void finish(game *g, outcome_id outcome) {
         record_seed(g, g->seed, g->score);
     }
     store(g);
+    if (outcome == OUTCOME_WON) {
+        sound_clear();
+    } else {
+        sound_fail();
+    }
 }
 
 static void menu_back(game *g) {
     if (g->page == PAGE_NONE) {
         return;
     }
+    sound_menu_back();
     if (g->page_depth) {
         g->page = g->page_stack[--g->page_depth];
         g->notice = 0;
@@ -614,6 +667,8 @@ const char *game_option_value(const game *g, int setting) {
         return shapes_names[value];
     case SETTING_HINTS:
         return hints_names[value];
+    case SETTING_SOUND:
+        return sound_names[value];
     default:
         return motion_names[value];
     }
@@ -625,6 +680,8 @@ static void on_setting_changed(game *g, int setting) {
         g->rebake = 1;
     } else if (setting == SETTING_SHAPES) {
         g->rebake = 1;
+    } else if (setting == SETTING_SOUND) {
+        sound_set_enabled(g->settings[SETTING_SOUND] == 0);
     }
     store(g);
 }
@@ -653,6 +710,7 @@ static void menu_move(game *g, int dy) {
             int pick = (line + dy) * menu.grid_cols + g->grid_pick % menu.grid_cols;
             g->grid_pick = pick < LEVEL_COUNT ? pick : LEVEL_COUNT - 1;
             scroll_to_pick(g);
+            sound_menu_move((float)(g->grid_pick % 12));
             return;
         }
         if (dy < 0) {
@@ -662,6 +720,7 @@ static void menu_move(game *g, int dy) {
     int index = g->menu_index + dy;
     if (index >= 0 && index < g->row_count) {
         g->menu_index = index;
+        sound_menu_move(row_note(g, index));
     }
 }
 
@@ -674,12 +733,15 @@ static void menu_adjust(game *g, int dx) {
         int pick = g->grid_pick + dx;
         g->grid_pick = pick < 0 ? 0 : pick >= LEVEL_COUNT ? LEVEL_COUNT - 1 : pick;
         scroll_to_pick(g);
+        sound_menu_move((float)(g->grid_pick % 12));
     } else if (row->kind == ROW_SEED) {
         g->seed_dot = (g->seed_dot + dx + SEED_DOTS) % SEED_DOTS;
+        sound_menu_move(g->seed_dot * 2.0f);
     }
 }
 
 static void cycle_seed_dot(game *g) {
+    sound_menu_confirm();
     int colours[SEED_DOTS];
     seed_colours(g->seed_draft, colours);
     colours[g->seed_dot] = (colours[g->seed_dot] + 1) % SEED_COLOURS;
@@ -689,6 +751,7 @@ static void cycle_seed_dot(game *g) {
 static void do_action(game *g, action_id action, int param) {
     switch (action) {
     case ACT_RESUME:
+        sound_menu_back();
         close_page(g);
         break;
     case ACT_RESTART:
@@ -737,7 +800,11 @@ static void do_action(game *g, action_id action, int param) {
 
 static void menu_confirm(game *g) {
     menu_row *row = &g->rows[g->menu_index];
+    if (row->kind == ROW_ACTION && row->action != ACT_BACK && row->action != ACT_RESUME) {
+        sound_menu_confirm();
+    }
     if (row->kind == ROW_OPTION) {
+        sound_menu_confirm();
         menu_adjust(g, 1);
         return;
     }
@@ -747,8 +814,10 @@ static void menu_confirm(game *g) {
     }
     if (row->kind == ROW_GRID) {
         if (game_level_unlocked(g, g->grid_pick)) {
+            sound_menu_confirm();
             game_start(g, MODE_PUZZLE, g->grid_pick, -1);
         } else {
+            sound_blocked();
             g->notice = "Clear the level before it first";
         }
         return;
@@ -772,6 +841,7 @@ static int start_chain(game *g) {
     }
     claim(g, item);
     g->since_move = 0.0f;
+    sound_link(0);
     return 1;
 }
 
@@ -784,12 +854,14 @@ static int extend_to(game *g, int col, int row) {
     if (action == LINK_EXTEND) {
         claim(g, item);
         g->since_move = 0.0f;
+        sound_link(g->chain_length - 1);
         return 1;
     }
     if (action == LINK_RETRACT) {
         dot *last = g->chain[--g->chain_length];
         last->linked = 0;
         last->grow = 0.0f;
+        sound_link(g->chain_length - 1);
         return 1;
     }
     return 0;
@@ -834,6 +906,7 @@ static int pop_chain(game *g) {
     g->hint_active = 0;
     if (length >= MULTIPLIER_CHAIN) {
         g->multiplier = g->multiplier + 1 < MULTIPLIER_MAX ? g->multiplier + 1 : MULTIPLIER_MAX;
+        sound_multiplier(g->multiplier);
     } else {
         g->multiplier = 1;
     }
@@ -859,6 +932,42 @@ static void link_press(game *g) {
     }
 }
 
+static int reach_from(const game *g, int col, int row) {
+    dot *start = board_at(&g->field, col, row);
+    if (!start) {
+        return 0;
+    }
+    dot *stack[MAX_DOTS];
+    int seen[MAX_DOTS] = {0};
+    int count = 0;
+    int depth = 0;
+    stack[depth++] = start;
+    seen[start->col + start->row * g->field.cols] = 1;
+    while (depth) {
+        dot *item = stack[--depth];
+        count++;
+        static const int steps[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        for (int direction = 0; direction < 4; direction++) {
+            int c = item->col + steps[direction][0];
+            int r = item->row + steps[direction][1];
+            dot *next = board_at(&g->field, c, r);
+            if (next && next->colour == start->colour && !seen[c + r * g->field.cols]) {
+                seen[c + r * g->field.cols] = 1;
+                stack[depth++] = next;
+            }
+        }
+    }
+    return count;
+}
+
+static void refuse(game *g) {
+    if (g->time - g->blocked_at < BLOCKED_GAP) {
+        return;
+    }
+    g->blocked_at = g->time;
+    sound_blocked();
+}
+
 static void move_cursor(game *g, int dx, int dy) {
     if (g->page != PAGE_NONE) {
         if (dy) {
@@ -876,13 +985,18 @@ static void move_cursor(game *g, int dx, int dy) {
     col = col < 0 ? 0 : col >= g->field.cols ? g->field.cols - 1 : col;
     row = row < 0 ? 0 : row >= g->field.rows ? g->field.rows - 1 : row;
     if (col == g->cursor_col && row == g->cursor_row) {
+        refuse(g);
         return;
     }
     if (g->chain_length && !extend_to(g, col, row)) {
+        refuse(g);
         return;
     }
     g->cursor_col = col;
     g->cursor_row = row;
+    if (!g->chain_length) {
+        sound_cursor(reach_from(g, col, row), modes[g->mode].min_chain);
+    }
 }
 
 static void show_hint(game *g, dot **dots, int count) {
@@ -942,6 +1056,7 @@ static void advance_popping(game *g, float dt) {
         }
         if (!going->burst) {
             going->burst = 1;
+            sound_pop(going->index);
             if (!game_reduced_motion(g)) {
                 fx_pop(&g->fx, going->x, going->y, going->colour, g->layout.radius, going->index);
             }
@@ -1046,12 +1161,18 @@ void game_advance(game *g, float dt) {
         }
     }
     float rate = game_reduced_motion(g) ? REDUCED_MOTION_RATE : 1.0f;
+    int landings = 0;
+    float hardest = board_step(&g->field, dt * rate, LAND_AUDIBLE, &landings);
+    if (landings && g->page == PAGE_NONE) {
+        float weight = m_clamp(hardest / 22.0f, 0.3f, 1.4f);
+        for (int count = 0; count < landings && count < LAND_VOICES; count++) {
+            sound_land(weight);
+        }
+    }
     if (g->page != PAGE_NONE) {
-        board_step(&g->field, dt * rate);
         age_hint(g, dt);
         return;
     }
-    board_step(&g->field, dt * rate);
     advance_popping(g, dt);
     advance_glow(g, dt);
     advance_trail(g, dt);
@@ -1109,6 +1230,8 @@ void game_init(game *g, int width, int height, int mono) {
     }
     g->seed_draft = g->seed;
     theme_build(&g->colours, g->settings[SETTING_THEME], g->mono);
+    sound_init();
+    sound_set_enabled(g->settings[SETTING_SOUND] == 0);
     screen_layout_build(&g->screen, width, height);
     g->layout.cols = 0;
     game_start(g, g->mode, g->level, g->seed);
@@ -1149,6 +1272,7 @@ void game_key(game *g, key_id key) {
     case KEY_MENU:
         if (g->page == PAGE_NONE) {
             drop_chain(g, 1);
+            sound_menu_confirm();
             open_page(g, PAGE_PAUSE, 0);
         } else {
             menu_back(g);
@@ -1257,6 +1381,7 @@ static void menu_press(game *g, float x, float y) {
             g->press = PRESS_ROW;
             g->press_item = index;
             g->menu_index = index;
+            sound_menu_move(row_note(g, index));
             g->dirty = 1;
             return;
         }
@@ -1272,6 +1397,7 @@ void game_pointer_down(game *g, float x, float y) {
     }
     if (rect_contains(&g->screen.menu_button, x, y)) {
         drop_chain(g, 1);
+        sound_menu_confirm();
         open_page(g, PAGE_PAUSE, 0);
         return;
     }

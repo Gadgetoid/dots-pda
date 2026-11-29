@@ -14,7 +14,7 @@ endif()
 
 file(GLOB CORE_SOURCES ${CMAKE_CURRENT_LIST_DIR}/core/*.c)
 
-grimace_add_executable(dots OUTPUT Dots.exe ICON ce/dots.ico ce/main.c ${CORE_SOURCES})
+grimace_add_executable(dots OUTPUT Dots.exe ICON ce/dots.ico ce/main.c ce/audio.c ${CORE_SOURCES})
 target_compile_options(dots PRIVATE -O2)
 target_compile_definitions(dots PRIVATE DOTS_VERSION="${DOTS_VERSION}")
 

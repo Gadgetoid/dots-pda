@@ -66,6 +66,56 @@ float m_cos(float angle) {
     return m_sin(angle + PI_F * 0.5f);
 }
 
+float m_exp2(float value) {
+    if (value < -126.0f) {
+        return 0.0f;
+    }
+    if (value > 127.0f) {
+        value = 127.0f;
+    }
+    float whole = m_floor(value);
+    float part = value - whole;
+    float result = 1.0f + part * (0.693147181f + part * (0.240226507f + part * (0.0555041087f + part * (0.00961812911f + part * 0.00133335581f))));
+    union {
+        float f;
+        uint32_t i;
+    } bits = {result};
+    bits.i += (uint32_t)((int)whole) << 23;
+    return bits.f;
+}
+
+float m_log2(float value) {
+    if (value <= 0.0f) {
+        return -127.0f;
+    }
+    union {
+        float f;
+        uint32_t i;
+    } bits = {value};
+    int exponent = (int)((bits.i >> 23) & 0xff) - 127;
+    bits.i = (bits.i & 0x007fffffu) | 0x3f800000u;
+    float mantissa = bits.f;
+    float ratio = (mantissa - 1.0f) / (mantissa + 1.0f);
+    float squared = ratio * ratio;
+    float ln = 2.0f * ratio * (1.0f + squared * (1.0f / 3.0f + squared * (1.0f / 5.0f + squared * (1.0f / 7.0f + squared / 9.0f))));
+    return exponent + ln * 1.44269504f;
+}
+
+float m_pow(float base, float power) {
+    return m_exp2(power * m_log2(base));
+}
+
+float m_tanh(float value) {
+    if (value > 9.0f) {
+        return 1.0f;
+    }
+    if (value < -9.0f) {
+        return -1.0f;
+    }
+    float twice = m_exp2(2.0f * value * 1.44269504f);
+    return (twice - 1.0f) / (twice + 1.0f);
+}
+
 uint32_t isqrt(uint32_t value) {
     uint32_t result = 0;
     uint32_t bit = 1u << 30;

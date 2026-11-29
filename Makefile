@@ -59,9 +59,15 @@ dist: packages cabs
 	cd build/zip && zip -qr "../dist/Dots-$(VERSION).zip" "Dots-$(VERSION)"
 	ls -la build/dist
 
+LLVM_BIN ?= $(firstword $(wildcard $(GRIMACE)/llvm/bin) $(wildcard /opt/homebrew/opt/llvm/bin))
+
 check-mips:
+	mkdir -p build/check
+	$(LLVM_BIN)/llvm-mc -triple=mipsel-unknown-none -mcpu=mips2 -filetype=obj tools/check_mips_hilo_test.s -o build/check/test.o 2>/dev/null
+	$(LLVM_BIN)/ld.lld -m elf32ltsmip --emit-relocs -Ttext=0x11000 -Tbss=0x30000 -e __start build/check/test.o -o build/check/test.elf
+	! LLVM_BIN=$(LLVM_BIN) python3 tools/check_mips_hilo.py build/check/test.elf > /dev/null
 	for elf in build/be300/dots.elf build/aero/dots.elf build/pocketpc/dots.elf build/mips-ce3/dots.elf build/mips-ce211-palmsize/dots.elf; do \
-		if [ -f $$elf ]; then echo $$elf; python3 tools/check_mips_hilo.py $$elf || exit 1; fi; \
+		if [ -f $$elf ]; then echo $$elf; LLVM_BIN=$(LLVM_BIN) python3 tools/check_mips_hilo.py $$elf || exit 1; fi; \
 	done
 
 host: build/host/dots

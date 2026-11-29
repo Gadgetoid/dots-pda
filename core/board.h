@@ -45,7 +45,7 @@ int board_find_chain(const board *field, int want, dot **out);
 void board_remove(board *field, dot *const *cells, int count);
 void board_collapse(board *field);
 void board_refill(board *field);
-float board_step(board *field, float dt);
+float board_step(board *field, float dt, float audible, int *landings);
 void dot_nudge(dot *item, float amount);
 float dot_wobble_amount(const dot *item);
 

@@ -7,6 +7,7 @@
 #include "../core/game.h"
 #include "../core/grey.h"
 #include "../core/platform.h"
+#include "../core/sound.h"
 #include "png.h"
 
 static const char *out_dir = ".";
@@ -18,6 +19,62 @@ static double draw_seconds;
 static int draw_count;
 static int grey_bits;
 static uint16_t *preview;
+static int16_t *audio;
+static int audio_frames;
+static int audio_capacity;
+
+void platform_sound_kick(void) {
+}
+
+static void capture_audio(float seconds) {
+    int frames = (int)(seconds * SOUND_RATE + 0.5f);
+    if (audio_frames + frames > audio_capacity) {
+        audio_capacity = (audio_frames + frames) * 2;
+        audio = realloc(audio, audio_capacity * sizeof(int16_t));
+    }
+    sound_render(audio + audio_frames, frames);
+    audio_frames += frames;
+}
+
+static void put_le(FILE *file, uint32_t value, int bytes) {
+    for (int index = 0; index < bytes; index++) {
+        fputc((int)(value >> (index * 8)) & 0xff, file);
+    }
+}
+
+static void write_wav(const char *path) {
+    FILE *file = fopen(path, "wb");
+    if (!file) {
+        return;
+    }
+    uint32_t data = (uint32_t)audio_frames * 2;
+    fwrite("RIFF", 1, 4, file);
+    put_le(file, 36 + data, 4);
+    fwrite("WAVEfmt ", 1, 8, file);
+    put_le(file, 16, 4);
+    put_le(file, 1, 2);
+    put_le(file, 1, 2);
+    put_le(file, SOUND_RATE, 4);
+    put_le(file, SOUND_RATE * 2, 4);
+    put_le(file, 2, 2);
+    put_le(file, 16, 2);
+    fwrite("data", 1, 4, file);
+    put_le(file, data, 4);
+    for (int index = 0; index < audio_frames; index++) {
+        put_le(file, (uint16_t)audio[index], 2);
+    }
+    fclose(file);
+    int32_t peak = 0;
+    int clipped = 0;
+    for (int index = 0; index < audio_frames; index++) {
+        int32_t value = audio[index] < 0 ? -audio[index] : audio[index];
+        if (value > peak) {
+            peak = value;
+        }
+        clipped += value >= 32700;
+    }
+    printf("wrote %s: %.1f s, peak %d, %d samples at full scale\n", path, (double)audio_frames / SOUND_RATE, peak, clipped);
+}
 
 uint32_t platform_entropy(void) {
     return 12345u;
@@ -56,6 +113,7 @@ static void frame(void) {
 static void run(float seconds) {
     for (float t = 0.0f; t < seconds; t += 1.0f / 30.0f) {
         game_advance(&play, 1.0f / 30.0f);
+        capture_audio(1.0f / 30.0f);
         frame();
     }
 }
@@ -167,7 +225,7 @@ int main(int argc, char **argv) {
     game_key(&play, KEY_ACTION);
     run(0.1f);
     shot("08-settings");
-    for (int step = 0; step < 4; step++) {
+    for (int step = 0; step < SETTING_COUNT - (play.mono ? 1 : 0); step++) {
         game_key(&play, KEY_DOWN);
     }
     game_key(&play, KEY_ACTION);
@@ -224,6 +282,9 @@ int main(int argc, char **argv) {
     run(0.3f);
     shot("15-light-shapes");
 
+    char wav[600];
+    snprintf(wav, sizeof(wav), "%s/session.wav", out_dir);
+    write_wav(wav);
     printf("draw: %d frames, %.3f ms each on this host\n", draw_count, draw_count ? draw_seconds * 1000.0 / draw_count : 0.0);
     draw_shutdown();
     return ok ? 0 : 1;

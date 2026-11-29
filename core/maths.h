@@ -8,6 +8,10 @@
 
 float m_sqrt(float value);
 float m_sin(float angle);
+float m_exp2(float value);
+float m_log2(float value);
+float m_pow(float base, float power);
+float m_tanh(float value);
 float m_cos(float angle);
 float m_floor(float value);
 float m_abs(float value);

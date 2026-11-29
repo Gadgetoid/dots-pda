@@ -15,7 +15,8 @@
 #define SETTING_SHAPES 1
 #define SETTING_HINTS 2
 #define SETTING_MOTION 3
-#define SETTING_COUNT 4
+#define SETTING_SOUND 4
+#define SETTING_COUNT 5
 
 #define SEED_DOTS 6
 #define SEED_COLOURS 5
@@ -160,6 +161,7 @@ typedef struct {
     const char *notice;
 
     float time;
+    float blocked_at;
     popping_dot popping[MAX_DOTS];
     int popping_count;
     float settle_for;

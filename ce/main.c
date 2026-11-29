@@ -5,6 +5,7 @@
 #include "../core/game.h"
 #include "../core/grey.h"
 #include "../core/platform.h"
+#include "audio.h"
 
 #define WINDOW_CLASS L"DotsGame"
 #define FRAME_MS 33
@@ -389,11 +390,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR command_line, 
         return 1;
     }
     game_init(play, width, height, grey_bits != 0);
+    audio_start();
     take_screen(main_window);
     SetFocus(main_window);
     draw_frame(play, &screen);
     present(main_window);
     run();
+    audio_stop();
     draw_shutdown();
     DeleteDC(frame_dc);
     DeleteObject(frame_bitmap);

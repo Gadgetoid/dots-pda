@@ -59,6 +59,12 @@ Progress and settings are kept in `Dots.dat` beside the program. Settings > Abou
 
 Nothing is sized for one screen. Sizes scale with the short side over 240, and a portrait screen puts the score in a bar across the top while landscape puts it in a column down the right, as on the Tufty.
 
+## Sound
+
+`core/sound.c` is the web build's synthesised sound in integer arithmetic: sine, triangle and square voices with a glide and an exponential envelope, filtered noise for landings, a 3.8 kHz low-pass over the mix and a soft clip. Linking climbs the mode's scale (minor pentatonic, slendro for puzzles, kumoi for seeded boards), each dot pops a step up it, and the menus have a note per row. It renders 16-bit mono at 22,050 Hz.
+
+The CE front end plays it through `waveOut` from its own thread, four 23 ms buffers, sleeping when nothing is sounding. The host build writes the scripted session's audio to `session.wav` beside the screenshots. Settings > Sound turns it off. On the BE-300 it comes out of the headphone jack, not the speaker.
+
 ## Greyscale
 
 A display of 4 bits per pixel or fewer plays in greyscale. The front end asks GDI for the depth, renders as usual, and converts each frame into a grey-palette DIB at the screen's own depth through a 64K lookup table (`core/grey.c`).
@@ -83,7 +89,7 @@ Blending is 5-bit alpha on RGB565, two channels at a time.
 
 ## MIPS addressing
 
-Grimace's LLVM can split a static's address into one `lui` and several loads whose 16-bit offsets assume the same upper half. Where an offset's low half passes `0x8000`, the upper half should be one more, and the access lands 64 KB short. It hit the 27 KB glyph cache, which read garbage on the BE-300 and faulted on the Aero. Large state is now allocated, and `make check-mips` flags any load or store whose relocation resolves outside its section. SH3 builds don't have the problem.
+Grimace's LLVM can split a static's address into one `lui` and several loads whose 16-bit offsets assume the same upper half. Where an offset's low half passes `0x8000`, the upper half should be one more, and the access lands 64 KB short. It hit the 27 KB glyph cache, which read garbage on the BE-300 and faulted on the Aero. Large state is now allocated, and `make check-mips` flags any load or store whose relocation resolves outside its section. It first checks itself against `tools/check_mips_hilo_test.s`, which reproduces the pattern. Fixed upstream in llvm/llvm-project#245716. SH3 builds don't have the problem.
 
 ## Regenerating
 

@@ -377,10 +377,13 @@ static float dot_step(dot *item, float dt) {
     return landed;
 }
 
-float board_step(board *field, float dt) {
+float board_step(board *field, float dt, float audible, int *landings) {
     float hardest = 0.0f;
     for (int index = 0; index < field->count; index++) {
         float landed = dot_step(field->dots[index], dt);
+        if (landings && landed >= audible) {
+            (*landings)++;
+        }
         if (landed > hardest) {
             hardest = landed;
         }
