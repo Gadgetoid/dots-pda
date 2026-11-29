@@ -1,0 +1,96 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GRIMACE_REF: 60ffb852f1334577f10f7689794e1d51e7716a3a
+  CE_PORTER_REF: 3062f049ce5e26e8d9675763be4461f4b3d6c2cb
+  LLVM_BUILDS: v7
+
+jobs:
+  host:
+    name: Play a session on the host
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Render
+        run: make shots shots-landscape shots-vga shots-grey
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: dots-screenshots
+          path: build/shots
+
+  packages:
+    name: Build every target
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/checkout@v7
+        with:
+          repository: grimace-sdk/grimace
+          ref: ${{ env.GRIMACE_REF }}
+          path: grimace
+
+      - uses: actions/checkout@v7
+        with:
+          repository: Gadgetoid/cem-porter
+          ref: ${{ env.CE_PORTER_REF }}
+          path: ce-porter
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Fetch LLVM
+        run: |
+          base=https://github.com/grimace-sdk/llvm-builds/releases/download/$LLVM_BUILDS
+          curl -fsSLO "$base/llvm-$LLVM_BUILDS-linux-x86_64.tar.xz"
+          curl -fsSLO "$base/llvm-$LLVM_BUILDS-linux-x86_64.tar.xz.sha256"
+          sha256sum -c "llvm-$LLVM_BUILDS-linux-x86_64.tar.xz.sha256"
+          mkdir -p "$RUNNER_TEMP/llvm"
+          tar -xJf "llvm-$LLVM_BUILDS-linux-x86_64.tar.xz" -C "$RUNNER_TEMP/llvm"
+          rm "llvm-$LLVM_BUILDS-linux-x86_64.tar.xz"*
+          clang=$(find "$RUNNER_TEMP/llvm" -path '*/bin/clang' | head -1)
+          root=$(dirname "$(dirname "$clang")")
+          echo "GRIMACE_LLVM_ROOT=$root" >> "$GITHUB_ENV"
+          echo "LLVM_BIN=$root/bin" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: make dist GRIMACE="$PWD/grimace"
+        env:
+          CE_PORTER: ${{ github.workspace }}/ce-porter
+
+      - name: Check MIPS addressing
+        run: make check-mips
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: dots-packages
+          path: build/dist
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: build/dist/*
