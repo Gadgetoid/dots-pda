@@ -2,7 +2,7 @@
 
 [Dots](https://github.com/Gadgetoid/dots-badgeware) for Windows CE handhelds: the Tufty 2350 version's rules, scoring, 52 puzzles and seeded boards, played with a stylus. Seeded codes deal the same boards as the badge and the browser game.
 
-The first target is the Casio BE-300 (MIPS, CE 3.0, 240x320). The same build runs on MIPS Pocket PCs such as the Casio EG-800, and a CE 2.11 build runs on greyscale Palm-size PCs such as the Compaq Aero 1520.
+The first target is the Casio BE-300 (MIPS, CE 3.0, 240x320). The same build runs on MIPS Pocket PCs such as the Casio EG-800, and a CE 2.11 build runs on greyscale Palm-size PCs such as the Compaq Aero 1520, and a Palm OS 5 build runs on the Palm Tungsten T3.
 
 | | | |
 | --- | --- | --- |
@@ -24,6 +24,8 @@ make packages   # build/Dots.BE-300.cbea, and a CAB, self-installer and zip in b
 make cabs       # CE 3.0 CABs for MIPS, SH3 and ARM, and a CE 2.11 Palm-size PC CAB, in build/cabs
 make check-mips # checks the MIPS builds for loads and stores the compiler addressed wrongly, see below
 make shots      # host build, renders a scripted session to build/shots/portrait
+make palm       # build/palm/Dots.prc, for Palm OS 5 on ARM (Tungsten T3)
+make palm-probe # the same, showing an alert at each step of starting up
 ```
 
 | Needs | Setting |
@@ -31,6 +33,7 @@ make shots      # host build, renders a scripted session to build/shots/portrait
 | [grimace](https://github.com/grimace-sdk) | `GRIMACE`, default `~/Development/misc/grimace` |
 | CEM Porter, for the `.cbea` | `CE_PORTER`, default `~/Development/misc/ce-porter` |
 | a host C compiler, for `make shots` | `CC_HOST`, default `cc` |
+| grimpalm, for `make palm` | `GRIMPALM`, default `~/Development/misc/grimpalm` |
 
 `make dist` gathers every package into `build/dist`: the `.cbea`, a CAB and a self-installer per target, each target's `Dots.exe` on its own, and `Dots-<version>.zip` with a folder of binaries per device family. Dots.exe needs no other files, so it can be copied and run where CABs aren't supported. `make shots-landscape`, `make shots-vga` and `make shots-grey` render the same session at 320x240 and 480x640. The host run also checks a seeded board against the Python original and exits non-zero if they differ.
 
@@ -101,10 +104,22 @@ make icon
 
 `core/levels_data.c` is generated from the badge's `levels.py`, and `core/font_data.c` from `assets/MonaSans-Medium.af` (printable ASCII only).
 
+## Palm OS
+
+`palm/` is the Palm OS 5 front end, built with grimpalm as ARM code behind a small 68k launcher. Creator `DtsP`, unregistered.
+
+- It closes the input area and hides the status bar (palmOne's API on the Tungsten T3, PalmSource's Pen Input Manager on later devices), runs at 320x480, and lays out again at 320x320 when the slider or the input area button opens it.
+- Frames are drawn into a 320x480 bitmap from `BmpCreate` and copied to the screen, or straight to the screen if that fails.
+- The 5-way and rocker are the arrow keys and select, the first application button (Date Book on the T3) and the Menu key open the menu, and the other application buttons switch applications as usual.
+- Settings and records are saved as application preferences.
+- Sound is a 22050 Hz mono stream (11025 Hz averaged if refused) with an ARM-native callback, writing silence when nothing is sounding.
+- `palm/icon.png` and `palm/icon-small.png` come from `tools/gen_icon.py`'s artwork (`make palm-icon`).
+- The ARM code is about 125 KB, over the 64 KB Palm OS documents for feature memory, so grimpalm's loader may copy it into the dynamic heap. The drawing buffers need about 1 MB of dynamic heap besides.
+
 ## Not done
 
-- Not run on a BE-300 or Pocket PC since the MIPS addressing fix.
 - The badge's backlight and case light settings are gone; theme, shapes, hints and motion remain.
 - The BE-300's hardware buttons aren't mapped beyond the standard arrow, Enter and Escape keys.
+- The Palm build runs on a Tungsten T3. Sound there is untested, and CI doesn't build it yet.
 
 Mona Sans is under the SIL Open Font License, `assets/LICENSE-MonaSans`, which ships in both packages.

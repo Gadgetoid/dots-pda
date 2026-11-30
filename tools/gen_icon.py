@@ -128,4 +128,5 @@ def main():
         print("".join(" " if value is None else ".#abcdefghij"[value] for value in row))
 
 
-main()
+if __name__ == "__main__":
+    main()

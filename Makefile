@@ -1,4 +1,5 @@
 GRIMACE ?= $(HOME)/Development/misc/grimace
+GRIMPALM ?= $(HOME)/Development/misc/grimpalm
 DOTS_BADGEWARE ?= $(HOME)/Development/dots/dots-badgeware
 CC_HOST ?= cc
 SHOTS ?= build/shots
@@ -8,7 +9,7 @@ VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 TOOLCHAIN = -DCMAKE_TOOLCHAIN_FILE=$(GRIMACE)/cmake/toolchain.cmake -DGRIMACE_ARCH=mips -DGRIMACE_CE_VERSION=3
 
-.PHONY: all be300 aero pocketpc check-mips dist packages cabs host shots shots-landscape shots-vga shots-grey levels font icon clean
+.PHONY: all be300 aero pocketpc palm palm-probe palm-icon check-mips dist packages cabs host shots shots-landscape shots-vga shots-grey levels font icon clean
 
 all: be300 pocketpc
 
@@ -23,6 +24,14 @@ aero:
 pocketpc:
 	cmake -S . -B build/pocketpc $(TOOLCHAIN) -DGRIMACE_PLATFORM=pocketpc
 	cmake --build build/pocketpc
+
+palm:
+	cmake -S palm -B build/palm -DCMAKE_TOOLCHAIN_FILE=$(GRIMPALM)/cmake/toolchain.cmake -DGRIMPALM_DEVICE=t3
+	cmake --build build/palm
+
+palm-probe:
+	cmake -S palm -B build/palm-probe -DCMAKE_TOOLCHAIN_FILE=$(GRIMPALM)/cmake/toolchain.cmake -DGRIMPALM_DEVICE=t3 -DDOTS_STARTUP_ALERTS=ON
+	cmake --build build/palm-probe
 
 packages: be300 pocketpc
 	node tools/cbea.mjs build/be300/Dots.exe build/Dots.BE-300.cbea
@@ -101,6 +110,9 @@ font:
 
 icon:
 	python3 tools/gen_icon.py ce/dots.ico
+
+palm-icon:
+	python3 palm/make_icons.py
 
 clean:
 	rm -rf build
