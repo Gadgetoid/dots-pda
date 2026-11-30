@@ -114,12 +114,12 @@ make icon
 - Settings and records are saved as application preferences.
 - Sound is a 22050 Hz mono stream (11025 Hz averaged if refused) with an ARM-native callback, writing silence when nothing is sounding.
 - `palm/icon.png` and `palm/icon-small.png` come from `tools/gen_icon.py`'s artwork (`make palm-icon`).
-- The ARM code is about 125 KB, over the 64 KB Palm OS documents for feature memory, so grimpalm's loader may copy it into the dynamic heap. The drawing buffers need about 1 MB of dynamic heap besides.
+- The ARM code is about 125 KB, over the 64 KB Palm OS documents for feature memory, but `FtrPtrNew` gives that much on the Tungsten T3 (grimpalm's loader falls back to the dynamic heap where it doesn't). The drawing buffers need about 1 MB of dynamic heap besides; the T3 has about 11 MB free.
 
 ## Not done
 
 - The badge's backlight and case light settings are gone; theme, shapes, hints and motion remain.
 - The BE-300's hardware buttons aren't mapped beyond the standard arrow, Enter and Escape keys.
-- The Palm build runs on a Tungsten T3. Sound there is untested, and CI doesn't build it yet.
+- CI doesn't build the Palm version yet.
 
 Mona Sans is under the SIL Open Font License, `assets/LICENSE-MonaSans`, which ships in both packages.
