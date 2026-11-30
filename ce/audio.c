@@ -8,10 +8,17 @@
 #define BUFFERS 4
 #define FRAMES 512
 #define POLL_MS 10
+#if _WIN32_WCE < 300
+#define PREFERRED_RATE (SOUND_RATE / 2)
+#else
+#define PREFERRED_RATE SOUND_RATE
+#endif
 
 static HWAVEOUT device;
 static WAVEHDR headers[BUFFERS];
 static int16_t samples[BUFFERS][FRAMES];
+static int16_t rendered[FRAMES * 2];
+static int halved;
 static int in_flight[BUFFERS];
 static HANDLE kick;
 static HANDLE thread;
@@ -23,6 +30,34 @@ void platform_sound_kick(void) {
     }
 }
 
+static void fill(int16_t *out) {
+    if (!halved) {
+        sound_render(out, FRAMES);
+        return;
+    }
+    sound_render(rendered, FRAMES * 2);
+    for (int frame = 0; frame < FRAMES; frame++) {
+        out[frame] = (int16_t)(((int32_t)rendered[frame * 2] + rendered[frame * 2 + 1]) / 2);
+    }
+}
+
+static int open_at(int rate) {
+    WAVEFORMATEX format;
+    ZeroMemory(&format, sizeof(format));
+    format.wFormatTag = WAVE_FORMAT_PCM;
+    format.nChannels = 1;
+    format.nSamplesPerSec = rate;
+    format.wBitsPerSample = 16;
+    format.nBlockAlign = 2;
+    format.nAvgBytesPerSec = rate * 2;
+    if (waveOutOpen(&device, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) {
+        device = 0;
+        return 0;
+    }
+    halved = rate != SOUND_RATE;
+    return 1;
+}
+
 static DWORD WINAPI feed(LPVOID unused) {
     (void)unused;
     while (running) {
@@ -32,7 +67,7 @@ static DWORD WINAPI feed(LPVOID unused) {
                 in_flight[index] = 0;
             }
             if (!in_flight[index] && sound_pending()) {
-                sound_render(samples[index], FRAMES);
+                fill(samples[index]);
                 headers[index].dwFlags &= ~WHDR_DONE;
                 if (waveOutWrite(device, &headers[index], sizeof(WAVEHDR)) == MMSYSERR_NOERROR) {
                     in_flight[index] = 1;
@@ -50,16 +85,7 @@ static DWORD WINAPI feed(LPVOID unused) {
 }
 
 int audio_start(void) {
-    WAVEFORMATEX format;
-    ZeroMemory(&format, sizeof(format));
-    format.wFormatTag = WAVE_FORMAT_PCM;
-    format.nChannels = 1;
-    format.nSamplesPerSec = SOUND_RATE;
-    format.wBitsPerSample = 16;
-    format.nBlockAlign = 2;
-    format.nAvgBytesPerSec = SOUND_RATE * 2;
-    if (waveOutOpen(&device, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) {
-        device = 0;
+    if (!open_at(PREFERRED_RATE) && !open_at(PREFERRED_RATE == SOUND_RATE ? SOUND_RATE / 2 : SOUND_RATE)) {
         return 0;
     }
     for (int index = 0; index < BUFFERS; index++) {
