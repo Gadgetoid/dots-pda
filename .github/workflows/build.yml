@@ -15,6 +15,7 @@ permissions:
 env:
   GRIMACE_REF: 60ffb852f1334577f10f7689794e1d51e7716a3a
   CE_PORTER_REF: 3062f049ce5e26e8d9675763be4461f4b3d6c2cb
+  GRIMPALM_REF: 4e6046a74b4f0b26c4d5d9facdadf010d39ee3b9
   LLVM_BUILDS: v7
 
 jobs:
@@ -53,6 +54,12 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
+          repository: grimace-sdk/grimpalm
+          ref: ${{ env.GRIMPALM_REF }}
+          path: grimpalm
+
+      - uses: actions/checkout@v7
+        with:
           repository: Gadgetoid/cem-porter
           ref: ${{ env.CE_PORTER_REF }}
           path: ce-porter
@@ -73,10 +80,11 @@ jobs:
           clang=$(find "$RUNNER_TEMP/llvm" -path '*/bin/clang' | head -1)
           root=$(dirname "$(dirname "$clang")")
           echo "GRIMACE_LLVM_ROOT=$root" >> "$GITHUB_ENV"
+          echo "GRIMPALM_LLVM_ROOT=$root" >> "$GITHUB_ENV"
           echo "LLVM_BIN=$root/bin" >> "$GITHUB_ENV"
 
       - name: Build
-        run: make dist GRIMACE="$PWD/grimace"
+        run: make dist GRIMACE="$PWD/grimace" GRIMPALM="$PWD/grimpalm"
         env:
           CE_PORTER: ${{ github.workspace }}/ce-porter
 

@@ -39,7 +39,7 @@ make palm-probe # the same, showing an alert at each step of starting up
 
 ## CI
 
-`.github/workflows/build.yml` builds every target on Ubuntu with Grimace, CEM Porter and grimace-sdk/llvm-builds, each pinned (`GRIMACE_REF`, `CE_PORTER_REF`, `LLVM_BUILDS`), runs `make check-mips`, and uploads `build/dist` as the `dots-packages` artifact. A published release gets the same files attached. A second job plays the scripted session at every size and uploads the screenshots.
+`.github/workflows/build.yml` builds every target on Ubuntu with Grimace, grimpalm, CEM Porter and grimace-sdk/llvm-builds, each pinned (`GRIMACE_REF`, `GRIMPALM_REF`, `CE_PORTER_REF`, `LLVM_BUILDS`), runs `make check-mips`, and uploads `build/dist` as the `dots-packages` artifact, `Dots.prc` included. A published release gets the same files attached. A second job plays the scripted session at every size and uploads the screenshots.
 
 ## Playing
 
@@ -120,6 +120,5 @@ make icon
 
 - The badge's backlight and case light settings are gone; theme, shapes, hints and motion remain.
 - The BE-300's hardware buttons aren't mapped beyond the standard arrow, Enter and Escape keys.
-- CI doesn't build the Palm version yet.
 
 Mona Sans is under the SIL Open Font License, `assets/LICENSE-MonaSans`, which ships in both packages.
