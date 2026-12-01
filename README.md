@@ -2,7 +2,13 @@
 
 [Dots](https://github.com/Gadgetoid/dots-badgeware) for Windows CE handhelds: the Tufty 2350 version's rules, scoring, 52 puzzles and seeded boards, played with a stylus. Seeded codes deal the same boards as the badge and the browser game.
 
-The first target is the Casio BE-300 (MIPS, CE 3.0, 240x320). The ARM CE 3.0 build runs on the HP Jornada 720 and the Dell Axim, the MIPS one on Pocket PCs such as the Casio EG-800, and a CE 2.11 build runs on greyscale Palm-size PCs such as the Compaq Aero 1520, and a Palm OS 5 build runs on the Palm Tungsten T3.
+Runs on:
+
+- Casio BE-300 (MIPS, CE 3.0, 240x320), the first target
+- HP Jornada 720 and Dell Axim (ARM CE 3.0 build)
+- MIPS Pocket PCs such as the Casio EG-800 (MIPS CE 3.0 build)
+- greyscale Palm-size PCs such as the Compaq Aero 1520 (MIPS CE 2.11 build)
+- Palm Tungsten T3 (Palm OS 5 build)
 
 | | | |
 | --- | --- | --- |
