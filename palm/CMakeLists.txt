@@ -26,3 +26,6 @@ grimpalm_add_executable(dots main.c audio.c ${CORE_SOURCES}
     ICON icon.png SMALL_ICON icon-small.png ${DOTS_DIAGNOSTICS})
 target_compile_options(dots PRIVATE -O2)
 target_compile_definitions(dots PRIVATE DOTS_VERSION="${DOTS_VERSION}")
+if(DOTS_STARTUP_ALERTS)
+    target_compile_definitions(dots PRIVATE DOTS_PALM_PROBE)
+endif()

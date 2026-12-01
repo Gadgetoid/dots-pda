@@ -57,6 +57,7 @@ static int16_t clip_table[CLIP_STEPS + 1];
 static int32_t warmth_alpha;
 static int32_t warmth_state;
 static int enabled = 1;
+static float output_gain = 1.0f;
 static mulberry random;
 static float root_hz;
 static float ratios[MAX_RATIOS];
@@ -101,6 +102,10 @@ void sound_init(void) {
     warmth_alpha = (int32_t)((1.0f - m_exp2(-TAU_F * WARMTH_HZ / SOUND_RATE * 1.44269504f)) * 32768.0f);
     mulberry_seed(&random, platform_entropy() ^ 0x5eedu);
     sound_set_tuning(TUNING_CLASSIC);
+}
+
+void sound_set_gain(float gain) {
+    output_gain = gain;
 }
 
 void sound_set_enabled(int on) {
@@ -183,8 +188,8 @@ static void start(const voice_spec *spec) {
     if (total <= attack) {
         total = attack + 1;
     }
-    float level = spec->volume * MASTER_VOLUME;
-    float floor = FLOOR_LEVEL * MASTER_VOLUME;
+    float level = spec->volume * MASTER_VOLUME * output_gain;
+    float floor = FLOOR_LEVEL * MASTER_VOLUME * output_gain;
     slot->active = 1;
     slot->wave = spec->wave;
     slot->gain = (int32_t)(floor * ONE_Q30);

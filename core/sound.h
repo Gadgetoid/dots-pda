@@ -13,6 +13,7 @@ typedef enum {
 
 void sound_init(void);
 void sound_set_enabled(int enabled);
+void sound_set_gain(float gain);
 void sound_set_tuning(tuning_id tuning);
 int sound_pending(void);
 void sound_render(int16_t *out, int frames);

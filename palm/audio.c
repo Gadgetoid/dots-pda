@@ -7,6 +7,7 @@
 
 #define RENDER_FRAMES 1024
 #define STREAM_FRAMES 1024
+#define SPEAKER_GAIN 3.0f
 
 static SndStreamRef stream;
 static int started;
@@ -58,6 +59,7 @@ int audio_start(void) {
         return 0;
     }
     SndStreamSetVolume(stream, sndGameVolume);
+    sound_set_gain(SPEAKER_GAIN);
     if (SndStreamStart(stream)) {
         SndStreamDelete(stream);
         stream = 0;

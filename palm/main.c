@@ -103,8 +103,39 @@ static void present(void) {
     }
 }
 
+#ifdef DOTS_PALM_PROBE
+static void append_number(char *text, int capacity, const char *label, int value) {
+    append_text(text, capacity, label);
+    append_int(text, capacity, value);
+}
+
+static void report_size(const char *reason) {
+    static int reported_width = -1;
+    static int reported_height = -1;
+    if (display.width == reported_width && display.height == reported_height) {
+        return;
+    }
+    reported_width = display.width;
+    reported_height = display.height;
+    char text[96] = "";
+    append_number(text, sizeof(text), "extent ", display.extent_x);
+    append_number(text, sizeof(text), "x", display.extent_y);
+    append_number(text, sizeof(text), " display ", display.width);
+    append_number(text, sizeof(text), "x", display.height);
+    append_number(text, sizeof(text), " frame ", frame_width);
+    append_number(text, sizeof(text), "x", frame_height);
+    append_number(text, sizeof(text), " api ", display.input_area_api);
+    FrmCustomAlert(grimpalmMessageAlert, reason, ": ", text);
+}
+#else
+static void report_size(const char *reason) {
+    (void)reason;
+}
+#endif
+
 static int resize(void) {
     point_frame();
+    report_size("Resize");
     draw_shutdown();
     if (!draw_init(frame_width, frame_height)) {
         return 0;
@@ -287,6 +318,7 @@ UInt32 PilotMain(UInt16 command, MemPtr commandParameters, UInt16 launchFlags) {
         return 0;
     }
     game_init(play, frame_width, frame_height, 0);
+    report_size("Start");
     audio_start();
     if (draw_frame(play, &frame)) {
         present();
