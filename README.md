@@ -100,7 +100,7 @@ Blending is 5-bit alpha on RGB565, two channels at a time.
 
 ## MIPS addressing
 
-Grimace's LLVM can split a static's address into one `lui` and several loads whose 16-bit offsets assume the same upper half. Where an offset's low half passes `0x8000`, the upper half should be one more, and the access lands 64 KB short. It hit the 27 KB glyph cache, which read garbage on the BE-300 and faulted on the Aero. Large state is now allocated, and `make check-mips` flags any load or store whose relocation resolves outside its section. It first checks itself against `tools/check_mips_hilo_test.s`, which reproduces the pattern. Fixed upstream in llvm/llvm-project#245716. SH3 builds don't have the problem.
+Grimace's LLVM can split a static's address into one `lui` and several loads whose 16-bit offsets assume the same upper half. Where an offset's low half passes `0x8000`, the upper half should be one more, and the access lands 64 KB short. It hit the 27 KB glyph cache, which read garbage on the BE-300 and faulted on the Aero. Large state is now allocated, and `make check-mips` flags any load or store whose relocation resolves outside its section. It first checks itself against `tools/check_mips_hilo_test.s`, which reproduces the pattern. Fixed upstream in llvm/llvm-project#245716 and in llvm-builds v8, which CI now uses; the allocations stay, and the check still runs. SH3 builds don't have the problem.
 
 ## Regenerating
 
